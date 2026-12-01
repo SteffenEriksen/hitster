@@ -1,44 +1,20 @@
-/* ─── Hitster colour themes ───────────────────────────────────────────────────
-   Apply by adding a class to <html>: class="theme-midnight" etc.
-   Default (teal) needs no class — values are in :root in style.css.
-─────────────────────────────────────────────────────────────────────────────── */
+/* Themes. Default look lives in redesign.css (:root). Apply others by class on <html>. */
 
-/* Midnight — deep indigo/purple */
-html.theme-midnight {
-  --green:      #6366f1;
-  --green-dark: #1e1b4b;
-  --green-light:#818cf8;
-  --green-pale: #ede9fe;
-}
-
-/* Sunset — warm amber/orange */
-html.theme-sunset {
-  --green:      #c2410c;
-  --green-dark: #7c2d12;
-  --green-light:#f97316;
-  --green-pale: #fff7ed;
-}
-
-/* Ocean — sky blue */
-html.theme-ocean {
-  --green:      #0369a1;
-  --green-dark: #0c4a6e;
-  --green-light:#38bdf8;
-  --green-pale: #e0f2fe;
-}
-
-/* Rose — pink/magenta */
-html.theme-rose {
-  --green:      #be185d;
-  --green-dark: #831843;
-  --green-light:#f472b6;
-  --green-pale: #fce7f3;
-}
-
-/* Emerald — fresh deep green */
-html.theme-emerald {
-  --green:      #059669;
-  --green-dark: #064e3b;
-  --green-light:#34d399;
-  --green-pale: #d1fae5;
+/* Christmas */
+html.theme-christmas {
+  --green:       #d62839;   /* cranberry red */
+  --green-dark:  #0f3d2e;   /* pine */
+  --green-light: #ff8a94;
+  --green-pale:  #ffeaec;
+  --cream:       #fffaf3;
+  --ink:         #1d2b24;
+  --ink-soft:    #5d6b64;
+  --line:        #ecdcd0;
+  --gold:        #f4b942;
+  --mint:        #1f8a4c;
+  --red:         #d62839;
+  --grey-50:     #fffaf3;
+  --grey-100:    #ecdcd0;
+  --grey-800:    #1d2b24;
+  --grey-600:    #5d6b64;
 }

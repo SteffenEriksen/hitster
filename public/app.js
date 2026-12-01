@@ -12,11 +12,25 @@ const FUN_TEAM_NAMES = [
   'The Cover Band', 'Track Trackers', 'Banger Alert', 'Aux Cord Warriors',
 ];
 
-let _namePool = [];
+const XMAS_TEAM_NAMES = [
+  'The Jingle Bells', 'Sleigh Queens', 'Mariah’s Elves', 'Last Christmas', 'Rudolph’s Red Noses',
+  'The Eggnog Squad', 'Snowball Fighters', 'Frosty & Friends', 'Santa’s Little Helpers', 'Wham! Bam!',
+  'The Mistletoes', 'Silent Night Owls', 'Gingerbread Gang', 'Deck the Halls', 'Carol Singers',
+  'The Grinch Club', 'Tinsel Troopers', 'Reindeer Games', 'Naughty List', 'Nice List',
+];
+function _isXmas() { return document.documentElement.classList.contains('theme-christmas'); }
+let _namePool = [], _namePoolXmas = false;
 function pickTeamName() {
-  if (_namePool.length === 0) _namePool = shuffle([...FUN_TEAM_NAMES]);
+  const x = _isXmas();
+  if (_namePool.length === 0 || _namePoolXmas !== x) { _namePool = shuffle([...(x ? XMAS_TEAM_NAMES : FUN_TEAM_NAMES)]); _namePoolXmas = x; }
   return _namePool.pop();
 }
+function updateThemeCopy() {
+  const x = _isXmas();
+  const k = document.querySelector('.hero-kicker'); if (k) k.textContent = x ? 'Merry Christmas, music lovers 🎅' : 'Welcome, music lovers 👋';
+  const b = document.getElementById('btn-start-game'); if (b) b.textContent = x ? 'Let’s jingle! 🎄' : 'Let’s play! 🎶';
+}
+document.addEventListener('DOMContentLoaded', updateThemeCopy);
 
 // ─── Playlist tracks cache ────────────────────────────────────────────────────
 
@@ -673,18 +687,20 @@ function renderProfileButton() {
   if (!picker) return;
   // Mark the current theme active
   const current = (localStorage.getItem('hitster_theme') || '').replace('theme-', '');
-  picker.querySelectorAll('.theme-swatch').forEach(btn => {
+  picker.querySelectorAll('.theme-option').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.theme === current);
   });
   // Switch on click
   picker.addEventListener('click', e => {
-    const btn = e.target.closest('.theme-swatch');
+    const btn = e.target.closest('.theme-option');
     if (!btn) return;
     const theme = btn.dataset.theme;
     setTheme(theme);
-    picker.querySelectorAll('.theme-swatch').forEach(b => {
+    picker.querySelectorAll('.theme-option').forEach(b => {
       b.classList.toggle('active', b.dataset.theme === theme);
     });
+    if (window.applyThemeFx) window.applyThemeFx();
+    updateThemeCopy();
   });
 })();
 

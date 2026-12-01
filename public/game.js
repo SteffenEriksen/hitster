@@ -335,6 +335,45 @@ function fmtSec(s) {
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 }
 
+
+// ─── Success celebration ──────────────────────────────────────────────────────
+
+let _successTimer = null;
+function showSuccess(teamName, card, kind) {
+  const el = document.getElementById('success-overlay');
+  if (!el || !card) return;
+  const vibe = getDecadeVibe(card.year);
+  const stolen = kind === 'steal';
+  const x = isXmas();
+  document.getElementById('so-kicker').textContent = stolen ? (x ? '🎁 Sneaky elf! Steal!' : '🤚 What a steal!') : (kind === 'overturn' ? '↩ Overturned' : (x ? '🎅 Ho ho hooray!' : '✓ Nailed it'));
+  document.getElementById('so-team').textContent   = teamName;
+  document.getElementById('so-year').textContent   = (card.yearUncertain ? '~' : '') + card.year;
+  document.getElementById('so-title').textContent  = card.title || '';
+  document.getElementById('so-artist').textContent = card.artist || '';
+  const art = document.getElementById('so-art');
+  if (card.albumArt) { art.src = card.albumArt; art.classList.remove('hidden'); } else art.classList.add('hidden');
+  el.style.setProperty('--so-a', vibe.p);
+  el.style.setProperty('--so-b', vibe.s);
+  el.classList.toggle('is-steal', stolen);
+  el.classList.remove('hidden');
+  el.classList.remove('play'); void el.offsetWidth; el.classList.add('play');
+  if (typeof confetti === 'function') {
+    const colors = isXmas() ? ['#d62839', '#1f8a4c', '#f4b942', '#ffffff', '#ffffff', '#9ad1ff'] : ['#ff7a59', '#ffc857', '#7bd389', '#6c63ff', '#ff5d8f', '#ffffff'];
+    confetti({ particleCount: 90, spread: 80, origin: { x: 0.15, y: 0.8 }, angle: 60,  colors, zIndex: 3000 });
+    confetti({ particleCount: 90, spread: 80, origin: { x: 0.85, y: 0.8 }, angle: 120, colors, zIndex: 3000 });
+    setTimeout(() => confetti({ particleCount: 70, spread: 120, origin: { y: 0.55 }, colors, zIndex: 3000 }), 350);
+  }
+  clearTimeout(_successTimer);
+  _successTimer = setTimeout(hideSuccess, 3200);
+}
+function hideSuccess() {
+  clearTimeout(_successTimer);
+  document.getElementById('success-overlay')?.classList.add('hidden');
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#success-overlay')) hideSuccess();
+});
+
 // ─── Team UI helpers ──────────────────────────────────────────────────────────
 
 function currentTeamIndex() { return state.activeTeams[state.activeCursor]; }
@@ -346,7 +385,7 @@ function renderScoreChips() {
     const active = i === curIdx;
     const inGame = !state.isTiebreaker || state.activeTeams.includes(i);
     if (!inGame) return '';
-    return `<span class="score-chip${active ? ' active' : ''}"><span class="team-link" data-log-team="${i}" title="Show missed cards">${esc(teamLabel(i, t.name))}</span>: ${t.cards.length}</span>`;
+    return `<span class="score-chip${active ? ' active' : ''}" style="--team:${teamColor(i)}"><span class="team-link" data-log-team="${i}" title="Show missed cards">${esc(teamLabel(i, t.name))}</span>: ${t.cards.length}</span>`;
   }).join('');
 }
 
@@ -354,15 +393,30 @@ function renderDeckCounter() {
   dom.deckCounter.textContent = state.deck.length + ' cards left';
 }
 
+const TEAM_COLORS = ['#ff7a59','#6c63ff','#2bb673','#ffb703','#e84a8f','#1fa2d8'];
+const XMAS_COLORS = ['#d62839','#1f8a4c','#e0a100','#2b7de9','#8e44ad','#e8590c'];
+const isXmas = () => document.documentElement.classList.contains('theme-christmas');
+function teamColor(i) { const p = isXmas() ? XMAS_COLORS : TEAM_COLORS; return p[i % p.length]; }
+
 function renderCurrentTeamBar() {
   const team   = currentTeam();
   const idx    = currentTeamIndex();
   const showMp = !state.isTiebreaker &&
     state.teams.some(t => t.cards.length >= state.cardsToWin);
+  const goal   = state.cardsToWin || 10;
+  const pips   = Array.from({ length: goal }, (_, n) =>
+    `<span class="ctb-pip${n < team.cards.length ? ' on' : ''}"></span>`).join('');
+  dom.currentTeamBar.style.setProperty('--team', teamColor(idx));
+  document.documentElement.style.setProperty('--active-team', teamColor(idx));
   dom.currentTeamBar.innerHTML =
-    `<span class="ctb-label">Now playing</span>` +
-    `<span class="ctb-name team-link" data-log-team="${idx}" title="Show missed cards">${esc(teamLabel(idx, team.name))}</span>` +
-    `<span class="ctb-count">${team.cards.length} card${team.cards.length !== 1 ? 's' : ''}</span>` +
+    `<div class="ctb-main">` +
+      `<span class="ctb-label">It's your turn</span>` +
+      `<span class="ctb-name team-link" data-log-team="${idx}" title="Show missed cards">${esc(teamLabel(idx, team.name))}</span>` +
+    `</div>` +
+    `<div class="ctb-progress">` +
+      `<div class="ctb-pips">${pips}</div>` +
+      `<span class="ctb-count"><strong>${team.cards.length}</strong> / ${goal} cards</span>` +
+    `</div>` +
     (showMp ? `<span class="mp-badge">🎯 Match Point</span>` : '');
 }
 
@@ -370,7 +424,11 @@ function renderOtherTeams() {
   const curIdx = currentTeamIndex();
   const others = state.teams.map((t, i) => ({ t, i })).filter(({ i }) => i !== curIdx);
   if (others.length === 0) { dom.otherTeams.innerHTML = ''; return; }
-  dom.otherTeams.innerHTML = others.map(({ t, i }) => {
+  const q = state._stealQueue || [];
+  dom.otherTeams.innerHTML = '<div class="ot-heading">Other teams</div>' + others.map(({ t, i }) => {
+    const qpos     = q.findIndex(s => s.teamIndex === i);
+    const stealing = qpos !== -1;
+    const isActive = stealing && qpos === state._stealQueueIdx && state._stealPhase === 'placing';
     const cardsHtml = t.cards.length === 0
       ? `<span class="otr-empty">No cards yet</span>`
       : t.cards.map((c, ci) => {
@@ -380,8 +438,14 @@ function renderOtherTeams() {
             <div class="otr-title">${esc(c.title)}</div>
           </div>`;
         }).join('');
-    return `<div class="other-team-row">
-      <span class="otr-name team-link" data-log-team="${i}" title="Show missed cards">${esc(teamLabel(i, t.name))}</span>
+    const badge = stealing
+      ? `<span class="otr-steal-badge">🤚 ${isActive ? 'Stealing now' : 'Steal #' + (qpos + 1)}</span>` : '';
+    return `<div style="--team:${teamColor(i)}" class="other-team-row${stealing ? ' stealing' : ''}${isActive ? ' steal-active' : ''}">
+      <div class="otr-head">
+        <span class="otr-name team-link" data-log-team="${i}" title="Show missed cards">${esc(teamLabel(i, t.name))}</span>
+        <span class="otr-count">${t.cards.length}</span>
+        ${badge}
+      </div>
       <div class="otr-cards">${cardsHtml}</div>
     </div>`;
   }).join('');
@@ -1065,6 +1129,7 @@ function enterPreTurn() {
 
   const team = currentTeam();
   dom.currentTeamName.textContent = teamLabel(currentTeamIndex(), team.name);
+  document.body.classList.remove('is-placing');
   renderScoreChips();
   renderDeckCounter();
   renderCurrentTeamBar();
@@ -1247,6 +1312,7 @@ function finishPlacement(correct, slot, fromHardMode = false) {
     dom.resultBanner.className = 'result-banner correct';
     dom.resultText.textContent = '✓ Correct! Card added to timeline.';
     team.cards.splice(slot, 0, state.currentCard);
+    showSuccess(teamLabel(currentTeamIndex(), team.name), state.currentCard, 'place');
     // Correct placement — clear any pre-registered steal queue
     state._stealQueue   = [];
     state._stealQueueIdx = 0;
@@ -1300,6 +1366,7 @@ function overturnPlacement() {
   dom.overturnSection.classList.add('hidden');
   dom.resultBanner.className = 'result-banner correct';
   dom.resultText.textContent = '↩ Overturned! Card awarded to ' + teamLabel(currentTeamIndex(), team.name) + '.';
+  showSuccess(teamLabel(currentTeamIndex(), team.name), state.currentCard, 'overturn');
   renderTimeline(false);
   renderCurrentTeamBar();
   renderOtherTeams();
@@ -1532,6 +1599,7 @@ function renderTimeline(interactive, overrideCards, overrideSlot, onSlotClick) {
   const selectedSlot = overrideSlot    !== undefined ? overrideSlot    : state.selectedSlot;
   const slotClick    = onSlotClick     || selectSlot;
   const timeline     = dom.timeline;
+  document.body.classList.toggle('is-placing', !!interactive);
   timeline.innerHTML = '';
 
   if (cards.length === 0 && !interactive) {
@@ -1653,6 +1721,8 @@ function requestSteal(teamIndex) {
   _renderStealTeamBtns();
   emitState();
   _updateStealIndicator();  // refresh host indicator
+  renderOtherTeams();
+  document.body.classList.toggle('has-steal', state._stealQueue.length > 0);
   // Only auto-start if steal window is already open (placement already failed)
   if (state._stealPhase === 'available' && state._stealQueue.length === 1) startStealAttempt();
 }
@@ -1718,6 +1788,7 @@ function confirmSteal() {
     stealTeam.cards.sort((a, b) => a.year - b.year); // keep timeline ordered
     dom.resultBanner.className = 'result-banner correct';
     dom.resultText.textContent = '🤚 Steal! ' + teamLabel(stealer.teamIndex, stealer.name) + ' takes the card!';
+    showSuccess(teamLabel(stealer.teamIndex, stealer.name), state.currentCard, 'steal');
   } else {
     // Lose last card — but protect the initial (first) card; minimum 1 card
     if (stealTeam.cards.length > 1) {

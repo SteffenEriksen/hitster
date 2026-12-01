@@ -28,7 +28,7 @@ function renderWinnerScreen(winnerData) {
   const winners = winnerIndices.map(i => teams[i]);
   const isTied  = winners.length > 1;
 
-  const emojis = WIN_EMOJIS[Math.floor(Math.random() * WIN_EMOJIS.length)];
+  const emojis = document.documentElement.classList.contains('theme-christmas') ? ['🎄','🎅','🎁'] : WIN_EMOJIS[Math.floor(Math.random() * WIN_EMOJIS.length)];
   dom.winnerEmojis.textContent = emojis.join(' ');
 
   dom.winnerTitle.textContent =
@@ -84,7 +84,8 @@ function renderWinnerScreen(winnerData) {
 function launchConfetti() {
   const canvas     = $('confetti-canvas');
   const myConfetti = confetti.create(canvas, { resize: true });
-  const colors = [
+  const xmas = document.documentElement.classList.contains('theme-christmas');
+  const colors = xmas ? ['#d62839', '#1f8a4c', '#f4b942', '#ffffff', '#ffffff', '#9ad1ff'] : [
     '#ff0080', '#ff8c00', '#ffe400', '#00e676',
     '#00b0ff', '#e040fb', '#ff4081', '#ffffff',
   ];

@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Hitster — Game</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="themes.css">
+  <link rel="stylesheet" href="redesign.css">
   <script>(function(){var t=localStorage.getItem('hitster_theme');if(t)document.documentElement.classList.add(t);})();</script>
 </head>
 <body>
@@ -102,14 +104,28 @@
         </div>
       </div>
       <div id="card-revealed" class="card card-revealed hidden">
-        <div class="card-year-row">
-          <div class="card-year" id="reveal-year">—</div>
+      <div id="decade-reveal" class="decade-reveal hidden">
+      <div id="decade-bg" class="decade-bg"></div>
+      <div class="decade-particles" id="decade-particles"></div>
+      <div class="decade-inner">
+        <img id="decade-art" class="decade-art" src="" alt="">
+        <div class="decade-text">
+          <div id="decade-emojis" class="decade-emojis"></div>
+          <div id="decade-era" class="decade-era"></div>
+          <div id="decade-label" class="decade-label"></div>
         </div>
-        <div class="card-title" id="reveal-title">—</div>
-        <div class="card-artist" id="reveal-artist">—</div>
       </div>
-      <div id="result-banner" class="result-banner hidden">
-        <span id="result-text"></span>
+    </div>
+        <div class="cr-sep"></div>
+        <div class="cr-info">
+          <div class="card-year-row">
+            <div class="card-year" id="reveal-year">—</div>
+          </div>
+          <div class="cr-text">
+            <div class="card-title" id="reveal-title">—</div>
+            <div class="card-artist" id="reveal-artist">—</div>
+          </div>
+        </div>
       </div>
       <div id="overturn-section" class="overturn-section hidden">
         <button id="btn-overturn" class="btn-overturn">↩ Overturn decision</button>
@@ -141,25 +157,18 @@
       </div>
     </div>
 
-    <!-- Decade reveal -->
-    <div id="decade-reveal" class="decade-reveal hidden">
-      <div id="decade-bg" class="decade-bg"></div>
-      <div class="decade-particles" id="decade-particles"></div>
-      <div class="decade-inner">
-        <img id="decade-art" class="decade-art" src="" alt="">
-        <div class="decade-text">
-          <div id="decade-emojis" class="decade-emojis"></div>
-          <div id="decade-era" class="decade-era"></div>
-          <div id="decade-label" class="decade-label"></div>
-        </div>
+    <!-- Right rail: teams, result, decade -->
+    <aside id="side-rail" class="side-rail">
+      <div id="other-teams" class="other-teams"></div>
+      <div id="result-banner" class="result-banner hidden">
+        <span id="result-text"></span>
       </div>
-    </div>
+    </aside>
 
     <!-- Timeline -->
     <div id="timeline-section" class="timeline-section">
       <div id="current-team-bar" class="current-team-bar"></div>
       <div id="timeline" class="timeline"></div>
-      <div id="other-teams" class="other-teams"></div>
     </div>
 
     <!-- Sudden-death tiebreaker overlay -->
@@ -380,8 +389,24 @@
     </div>
   </div>
 
+  <div id="success-overlay" class="success-overlay hidden">
+    <div class="so-card">
+      <div class="so-kicker" id="so-kicker"></div>
+      <div class="so-team" id="so-team"></div>
+      <div class="so-record">
+        <img id="so-art" class="so-art hidden" alt="">
+        <div class="so-year" id="so-year"></div>
+      </div>
+      <div class="so-title" id="so-title"></div>
+      <div class="so-artist" id="so-artist"></div>
+      <div class="so-hint">tap to continue</div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <script src="common.js"></script>
+  <script src="theme.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

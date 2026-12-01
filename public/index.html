@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Hitster</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="themes.css">
+  <link rel="stylesheet" href="redesign.css">
   <script>(function(){var t=localStorage.getItem('hitster_theme');if(t)document.documentElement.classList.add(t);})();</script>
 </head>
 <body>
@@ -13,25 +15,29 @@
   <!-- ═══════════════════════════════════════════════════════ SETUP SCREEN -->
   <div id="screen-setup" class="screen active">
     <header class="setup-header">
-      <div class="setup-header-left">
-        <div class="logo">🎵 Hitster</div>
-        <p class="tagline">Timeline song guessing game</p>
+      <div class="hero">
+        <div class="hero-vinyl" aria-hidden="true"><span></span></div>
+        <div class="hero-text">
+          <p class="hero-kicker">Welcome, music lovers 👋</p>
+          <h1 class="hero-title">Hitster</h1>
+          <p class="hero-sub">Pull up a chair, split into teams and see who really knows their music. Hear a song, guess where it belongs in time, and build the longest timeline.</p>
+        </div>
+        <div id="profile-btn-wrap" class="profile-btn-wrap"></div>
       </div>
-      <div id="profile-btn-wrap" class="profile-btn-wrap"></div>
     </header>
 
     <div class="setup-body">
     <main class="setup-main">
       <!-- Teams section -->
       <section class="setup-section">
-        <h2>Teams</h2>
+        <h2><span class="step">1</span> Who’s playing?</h2>
         <div id="team-inputs"></div>
-        <button id="btn-add-team" class="btn-ghost">+ Add team</button>
+        <button id="btn-add-team" class="btn-ghost">＋ Add another team</button>
       </section>
 
       <!-- Cards to win -->
       <section class="setup-section">
-        <h2>Cards to Win</h2>
+        <h2><span class="step">2</span> How long is the game?</h2>
         <div class="cards-to-win-row">
           <button class="btn-ghost btn-num" id="btn-cards-minus">−</button>
           <span id="cards-to-win-display" class="cards-num">8</span>
@@ -41,7 +47,7 @@
 
       <!-- Playlist selector -->
       <section class="setup-section">
-        <h2>Playlist</h2>
+        <h2><span class="step">3</span> Pick the soundtrack</h2>
         <div class="playlist-tabs">
           <div class="tab-group">
             <span class="tab-group-label">Your library</span>
@@ -87,7 +93,7 @@
 
       <!-- Hard mode settings -->
       <section class="setup-section">
-        <h2>Game Mode</h2>
+        <h2><span class="step">4</span> House rules</h2>
         <label class="toggle-row">
           <span class="toggle-switch-wrap">
             <input type="checkbox" id="toggle-hard-final" class="toggle-check">
@@ -122,19 +128,19 @@
 
       <!-- Theme picker -->
       <section class="setup-section">
-        <h2>Theme</h2>
+        <h2><span class="step">5</span> Pick a theme</h2>
         <div class="theme-picker" id="theme-picker">
-          <button class="theme-swatch active" data-theme=""        title="Teal (default)" style="background:#007272"></button>
-          <button class="theme-swatch"        data-theme="midnight" title="Midnight"       style="background:#6366f1"></button>
-          <button class="theme-swatch"        data-theme="sunset"   title="Sunset"         style="background:#c2410c"></button>
-          <button class="theme-swatch"        data-theme="ocean"    title="Ocean"           style="background:#0369a1"></button>
-          <button class="theme-swatch"        data-theme="rose"     title="Rose"            style="background:#be185d"></button>
-          <button class="theme-swatch"        data-theme="emerald"  title="Emerald"         style="background:#059669"></button>
+          <button class="theme-option active" data-theme="" title="Default">
+            <span class="theme-chip theme-chip--default"></span><span class="theme-opt-name">Default</span><span class="theme-opt-desc">Warm sunrise</span>
+          </button>
+          <button class="theme-option" data-theme="christmas" title="Christmas">
+            <span class="theme-chip theme-chip--xmas">🎄</span><span class="theme-opt-name">Christmas</span><span class="theme-opt-desc">Snow, lights &amp; jingles</span>
+          </button>
         </div>
       </section>
 
       <!-- Start -->
-      <button id="btn-start-game" class="btn-primary btn-large" disabled>Start Game</button>
+      <button id="btn-start-game" class="btn-primary btn-large" disabled>Let’s play! 🎶</button>
       <p id="setup-error" class="error-msg"></p>
     </main>
 
@@ -143,7 +149,7 @@
 
       <div class="info-card">
         <div class="info-card-icon">⭐</div>
-        <h3 class="info-card-title">Spotify Premium required</h3>
+        <h3 class="info-card-title">You’ll need Spotify Premium</h3>
         <p class="info-card-body">Hitster controls music playback through your Spotify account. A <strong>Premium subscription</strong> is needed to play and control songs during the game.</p>
       </div>
 
@@ -153,7 +159,7 @@
 
       <div class="info-card">
         <div class="info-card-icon">📱</div>
-        <h3 class="info-card-title">An active device is needed</h3>
+        <h3 class="info-card-title">Wake up a speaker first</h3>
         <p class="info-card-body">Before starting, open Spotify on your phone, computer, or speaker and play any song. This sets it as the active playback device Hitster will control.</p>
       </div>
 
@@ -195,6 +201,7 @@
   </div>
 
   <script src="common.js"></script>
+  <script src="theme.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
