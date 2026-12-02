@@ -23,6 +23,55 @@ function teamLabel(index, name) {
   return (index + 1) + ': ' + name;
 }
 
+const P_COLORS = ['#ff7a59','#6c63ff','#2bb673','#ffb703','#e84a8f','#1fa2d8'];
+const P_XMAS   = ['#d62839','#1f8a4c','#e0a100','#2b7de9','#8e44ad','#e8590c'];
+function pTeamColor(i) {
+  const x = document.documentElement.classList.contains('theme-christmas');
+  const p = x ? P_XMAS : P_COLORS;
+  return p[(i || 0) % p.length];
+}
+
+function renderTurnBand(snap, isMyTurn) {
+  if (snap.phase === 'finished') return '';
+  const cur = snap.currentTeamIndex;
+  const curName = esc(teamLabel(cur, snap.currentTeamName || snap.teams[cur]?.name || ''));
+  const stealer = snap.currentStealer;
+  const iSteal = stealer && stealer.teamIndex === myTeamIndex;
+  let cls = 'p-band', color = pTeamColor(cur), kicker, title;
+  if (snap.stealPhase === 'placing' && iSteal) {
+    cls += ' p-band--steal'; color = '#f97316'; kicker = 'Your steal'; title = '🤚 You\'re stealing!';
+  } else if (snap.stealPhase === 'placing') {
+    const sn = esc(teamLabel(stealer?.teamIndex ?? 0, snap.teams[stealer?.teamIndex]?.name || 'A team'));
+    cls += ' p-band--watch'; color = pTeamColor(stealer?.teamIndex ?? 0); kicker = 'Steal attempt'; title = '🤚 ' + sn + ' is stealing';
+  } else if (snap.stealPhase === 'available' && !isMyTurn) {
+    cls += ' p-band--steal p-band--pulse'; color = '#f97316'; kicker = curName + ' missed'; title = '🤚 Steal it now!';
+  } else if (isMyTurn) {
+    cls += ' p-band--me'; color = pTeamColor(myTeamIndex); kicker = 'Your turn'; title = '🎯 Your team is up!';
+  } else {
+    cls += ' p-band--wait'; kicker = 'Not your turn'; title = '🎧 ' + curName + ' is playing';
+  }
+  return '<div class="' + cls + '" style="--team:' + color + '">' +
+    h('div', 'p-band-kicker', kicker) + h('div', 'p-band-title', title) + '</div>';
+}
+
+function renderStealDock(snap, isMyTurn) {
+  if (isMyTurn || !snap.stealEnabled || snap.stealPhase === 'placing') return '';
+  const queue = snap.stealQueue || [];
+  const pos = queue.findIndex(s => s.teamIndex === myTeamIndex);
+  const avail = snap.stealPhase === 'available';
+  if (!avail && snap.phase !== 'playing') return '';
+  if (pos >= 0) {
+    return '<div class="p-dock p-dock--done"><div class="p-dock-done">✓ You\'re #' + (pos + 1) + ' in line to steal</div>' +
+      h('div', 'p-dock-hint', 'Wait for the other team to place their card.') + '</div>';
+  }
+  if (avail) {
+    return '<div class="p-dock"><button id="p-steal-btn" class="p-dock-btn p-dock-btn--hot">🤚 STEAL NOW</button>' +
+      h('div', 'p-dock-hint', 'You place the card on ' + esc(snap.currentTeamName) + '\'s timeline.') + '</div>';
+  }
+  return '<div class="p-dock"><button id="p-presteal-btn" class="p-dock-btn">🤚 STEAL — I know it!</button>' +
+    h('div', 'p-dock-hint', 'Only counts if they get it wrong. If you fail too, you lose your last card.') + '</div>';
+}
+
 function renderScoreChips(snap) {
   const cur = snap.currentTeamIndex;
   return snap.teams.map((t, i) =>
@@ -158,24 +207,31 @@ function renderGame(snap) {
 
   // Phase-specific panel
   const isCurrentStealer = snap.currentStealer?.teamIndex === myTeamIndex;
-
+  let panel = '';
   if (snap.stealPhase === 'placing' && isCurrentStealer) {
-    content += renderStealPlacingPanel(snap);
+    panel = renderStealPlacingPanel(snap);
   } else if (snap.stealPhase === 'placing') {
-    content += renderStealWatchingPanel(snap);
+    panel = renderStealWatchingPanel(snap);
   } else if (snap.phase === 'revealed') {
-    content += renderRevealedPanel(snap, isMyTurn);
+    panel = renderRevealedPanel(snap, isMyTurn);
   } else if (snap.phase === 'pre-turn') {
-    content += renderPreTurnPanel(snap, isMyTurn, myCards);
+    panel = renderPreTurnPanel(snap, isMyTurn, myCards);
   } else if (snap.phase === 'playing') {
-    content += renderPlayingPanel(snap, isMyTurn, myCards);
+    panel = renderPlayingPanel(snap, isMyTurn, myCards);
   } else if (snap.phase === 'finished') {
-    content += renderFinishedPanel(snap);
+    panel = renderFinishedPanel(snap);
   }
 
-  // Scoreboard + card decks — always shown below the action panel
-  if (snap.phase !== 'finished') {
-    content += renderScoreboardAndDecks(snap);
+  const dock = renderStealDock(snap, isMyTurn);
+  document.body.classList.toggle('p-has-dock', !!dock);
+  document.body.style.setProperty('--my-team', pTeamColor(myTeamIndex));
+
+  if (snap.phase === 'finished') {
+    content += panel;
+  } else {
+    content += renderTurnBand(snap, isMyTurn) +
+      '<div class="p-layout"><div class="p-main">' + panel + '</div>' +
+      '<aside class="p-side">' + renderScoreboardAndDecks(snap) + '</aside></div>' + dock;
   }
 
   app.innerHTML = content;
@@ -208,38 +264,14 @@ function renderPlayingPanel(snap, isMyTurn, myCards) {
           '<button id="p-confirm-btn" class="p-btn">✓ Confirm Placement</button>'
         : h('p', 'p-waiting', 'Tap a + to place the card')));
   }
-  // Other team's turn
+  // Other team's turn — steal button lives in the sticky dock
   const stealAvailable = snap.stealPhase === 'available';
-  const queue          = snap.stealQueue || [];
-  const alreadyQueued  = queue.some(s => s.teamIndex === myTeamIndex);
-  const queuePos       = queue.findIndex(s => s.teamIndex === myTeamIndex);
-
-  // Personal steal status (queue banner is now shown globally above this panel)
-  let stealBtn = '';
-  if (alreadyQueued) {
-    stealBtn = h('div', 'p-steal-committed',
-      '🤚 You\'re committed — #' + (queuePos + 1) + ' in line');
-  } else if (stealAvailable) {
-    stealBtn = '<button id="p-steal-btn" class="p-btn" style="background:#e85d04;margin-top:8px">🤚 Steal!</button>';
-  } else if (snap.stealEnabled) {
-    stealBtn =
-      '<button id="p-presteal-btn" class="p-btn-steal-pre" style="margin-top:8px">🤚 Commit to Steal</button>' +
-      '<div id="p-presteal-confirm" class="p-presteal-confirm hidden">' +
-        '<p style="font-size:0.82rem;color:#6b7280;margin:0">If they fail, you\'ll attempt to place the card. Fail and you lose your last card.</p>' +
-        '<div style="display:flex;gap:8px;margin-top:8px">' +
-          '<button id="p-presteal-yes" class="p-btn" style="background:#e85d04;flex:1">Yes, commit!</button>' +
-          '<button id="p-presteal-no" class="p-btn p-btn-ghost" style="flex:1">Cancel</button>' +
-        '</div>' +
-      '</div>';
-  }
-
-  return h('div', 'p-card',
-    (stealAvailable
-      ? h('p', 'p-status', '🤚 Steal available! ' + esc(snap.currentTeamName) + ' failed.')
-      : h('p', 'p-status', '🎵 ' + esc(snap.currentTeamName) + ' is choosing…')) +
-    h('p', 'p-section-title', 'Their timeline') +
-    renderTimeline(snap.teams[snap.currentTeamIndex]?.cards || [], false, null) +
-    stealBtn);
+  return h('div', 'p-card p-card--theirs',
+    h('p', 'p-listen', stealAvailable
+      ? esc(snap.currentTeamName) + ' failed — steal their card!'
+      : '🎵 Listen along. ' + esc(snap.currentTeamName) + ' is choosing a slot.') +
+    h('p', 'p-section-title', esc(snap.currentTeamName) + '\'s timeline (view only)') +
+    renderTimeline(snap.teams[snap.currentTeamIndex]?.cards || [], false, null));
 }
 
 function renderRevealedPanel(snap, isMyTurn) {
@@ -283,6 +315,8 @@ function renderRevealedPanel(snap, isMyTurn) {
     html +=
       h('div', 'p-next-banner', '🎯 Your team is up next!') +
       '<button id="p-next-team-btn" class="p-btn" style="margin:8px 16px 0;width:calc(100% - 32px)">▶ Start Our Turn &amp; Play</button>';
+  } else if (snap.stealPhase === 'available' && !isMyTurn && snap.stealEnabled) {
+    // steal dock takes over
   } else {
     html += '<button id="p-continue-btn" class="p-btn" style="margin:8px 16px 0;width:calc(100% - 32px)">Continue →</button>';
   }
@@ -338,14 +372,14 @@ function renderScoreboardAndDecks(snap) {
           }).join('') +
         '</div>';
 
-    return h('div', cls,
+    return '<div class="' + cls + '" style="--cur:' + pTeamColor(idx) + '">' + (
       h('div', 'p-deck-header',
         h('span', 'p-deck-name', esc(teamLabel(idx, t.name))) +
         badge +
         h('span', 'p-deck-count', t.cards.length + ' card' + (t.cards.length !== 1 ? 's' : ''))
       ) +
       cards
-    );
+    ) + '</div>';
   }).join('');
 
   return h('div', 'p-scoreboard', teams);
@@ -462,33 +496,30 @@ function attachNextTeamListener() {
   });
 }
 
-function attachStealListeners(snap) {
-  // Pre-commit steal (during playing phase, before placement)
-  const preStealBtn = document.getElementById('p-presteal-btn');
-  if (preStealBtn) {
-    preStealBtn.addEventListener('click', () => {
-      preStealBtn.classList.add('hidden');
-      document.getElementById('p-presteal-confirm')?.classList.remove('hidden');
-    });
-  }
-  document.getElementById('p-presteal-yes')?.addEventListener('click', () => {
-    document.getElementById('p-presteal-yes').disabled = true;
-    socket.emit('player:steal_request', { code: roomCode });
-  });
-  document.getElementById('p-presteal-no')?.addEventListener('click', () => {
-    document.getElementById('p-presteal-confirm')?.classList.add('hidden');
-    document.getElementById('p-presteal-btn')?.classList.remove('hidden');
-  });
-
-  // Direct steal claim (during steal-available phase)
-  const stealBtn = document.getElementById('p-steal-btn');
-  if (stealBtn) {
-    stealBtn.addEventListener('click', () => {
-      stealBtn.disabled = true;
-      stealBtn.textContent = 'Waiting…';
+let stealTimer = null;
+function armSteal(btn, label) {
+  btn.addEventListener('click', () => {
+    if (stealTimer) {            // second tap = undo
+      clearTimeout(stealTimer); stealTimer = null;
+      btn.classList.remove('arming'); btn.innerHTML = label;
+      return;
+    }
+    btn.classList.add('arming');
+    btn.innerHTML = '↩ Undo <small>locking in…</small>';
+    stealTimer = setTimeout(() => {
+      stealTimer = null;
+      btn.disabled = true;
+      btn.textContent = 'Sent…';
       socket.emit('player:steal_request', { code: roomCode });
-    });
-  }
+    }, 2000);
+  });
+}
+
+function attachStealListeners(snap) {
+  const preStealBtn = document.getElementById('p-presteal-btn');
+  if (preStealBtn) armSteal(preStealBtn, '🤚 STEAL — I know it!');
+  const stealBtn = document.getElementById('p-steal-btn');
+  if (stealBtn) armSteal(stealBtn, '🤚 STEAL NOW');
   // Steal slot selection on stealing team's timeline
   const isCurrentStealer = snap.currentStealer?.teamIndex === myTeamIndex;
   if (isCurrentStealer && snap.stealPhase === 'placing') {

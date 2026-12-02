@@ -39,7 +39,9 @@ let   infoFetchSeq    = 0;        // cancel stale fetches on fast playlist switc
 let   myPlaylistsCache      = null;
 let   allPlaylistsCache     = null;
 let   officialPlaylistsCache = null;
-let   activePlaylistTab     = 'my';   // 'my' | 'all' | 'search' | 'official'
+let   activePlaylistTab     = 'my';   // 'my' | 'all' | 'mine' | 'search' | 'official'
+let   minePlaylistsCache    = null;   // playlists owned by the logged-in user
+let   _myUserId             = null;
 let   minTracksFilter       = 50;     // null = no filter
 let   lastSearchResults     = null;   // cached raw search results for re-filtering
 let   selectedPlaylists     = [];     // [{ id, name, trackCount }] — playlists added to the game
@@ -65,6 +67,7 @@ const dom = {
   btnRefresh:     $('btn-refresh-playlists'),
   tabMy:          $('tab-my'),
   tabAll:         $('tab-all'),
+  tabMine:        $('tab-mine'),
   tabSearch:      $('tab-search'),
   tabOfficial:    $('tab-official'),
   playlistFilterWrap:  $('playlist-filter-wrap'),
@@ -193,6 +196,46 @@ async function loadAllPlaylists(forceReload) {
   }
 }
 
+async function getMyUserId() {
+  if (_myUserId) return _myUserId;
+  const me = await personalSpotify.jsonGet('https://api.spotify.com/v1/me');
+  _myUserId = me?.id || null;
+  return _myUserId;
+}
+
+async function loadMinePlaylists(forceReload) {
+  if (!personalSpotify.isConnected()) {
+    dom.playlistSelect.innerHTML = '<option value="">Connect your Spotify account first</option>';
+    dom.btnStartGame.disabled = true; return;
+  }
+  if (minePlaylistsCache && !forceReload) { applyMineFilter(); return; }
+  dom.playlistSelect.innerHTML = '<option value="">Loading…</option>';
+  dom.btnStartGame.disabled = true; dom.setupError.textContent = '';
+  try {
+    if (!personalSpotify.hasPlaylistScope()) {
+      _playlistError('⚠ Playlist permissions missing — log out and reconnect via the profile button.'); return;
+    }
+    const [uid, items] = await Promise.all([
+      getMyUserId(),
+      personalSpotify.pagedGet('https://api.spotify.com/v1/me/playlists?limit=50'),
+    ]);
+    minePlaylistsCache = items
+      .filter(pl => pl && pl.id && (!uid || pl.owner?.id === uid))
+      .map(pl => ({ id: pl.id, name: pl.name, trackCount: pl.tracks?.total || 0, imageUrl: pl.images?.[0]?.url || '' }));
+    applyMineFilter();
+  } catch (e) {
+    _playlistError(e.name === 'ScopeError'
+      ? '⚠ Playlist permission error — log out and reconnect via the profile button.'
+      : '⚠ Could not load playlists: ' + e.message);
+  }
+}
+
+function applyMineFilter() {
+  if (!minePlaylistsCache) return;
+  const q = dom.playlistFilter.value.toLowerCase().trim();
+  setSelectOptions(q ? minePlaylistsCache.filter(pl => pl.name.toLowerCase().includes(q)) : minePlaylistsCache, false);
+}
+
 function applyAllPlaylistsFilter() {
   if (!allPlaylistsCache) return;
   const q      = dom.playlistFilter.value.toLowerCase().trim();
@@ -205,7 +248,7 @@ let _searchDebounce = null;
 async function loadSearchPlaylists(q) {
   q = (q || '').trim();
   if (!q) {
-    dom.playlistSelect.innerHTML = '<option value="">Type to search Spotify playlists…</option>';
+    dom.playlistSelect.innerHTML = '<option value="">Type to search other people’s playlists…</option>';
     dom.playlistInfo.textContent = '';
     dom.btnStartGame.disabled = true;
     return;
@@ -223,8 +266,9 @@ async function loadSearchPlaylists(q) {
     const data = await personalSpotify.jsonGet(
       `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=playlist&limit=50`
     );
+    const uid = await getMyUserId().catch(() => null);
     const playlists = (data?.playlists?.items || [])
-      .filter(pl => pl && pl.id)
+      .filter(pl => pl && pl.id && !(uid && pl.owner?.id === uid))
       .map(pl => ({ id: pl.id, name: pl.name, owner: pl.owner?.display_name || '', trackCount: pl.tracks?.total || 0, imageUrl: pl.images?.[0]?.url || '' }));
     lastSearchResults = playlists; setSelectOptions(playlists, true);
   } catch (e) {
@@ -238,15 +282,19 @@ function switchPlaylistTab(tab) {
   activePlaylistTab = tab;
   dom.tabMy.classList.toggle('active', tab === 'my');
   dom.tabAll.classList.toggle('active', tab === 'all');
+  dom.tabMine.classList.toggle('active', tab === 'mine');
   dom.tabSearch.classList.toggle('active', tab === 'search');
   dom.tabOfficial.classList.toggle('active', tab === 'official');
   // Show/hide contextual inputs
-  dom.playlistFilterWrap.classList.toggle('hidden', tab !== 'all');
+  dom.playlistFilterWrap.classList.toggle('hidden', tab !== 'all' && tab !== 'mine');
+  dom.playlistFilter.placeholder = tab === 'mine' ? 'Search your own playlists…' : 'Filter by name…';
   dom.playlistSearchWrap.classList.toggle('hidden', tab !== 'search');
-  if (tab !== 'all')    dom.playlistFilter.value = '';
+  if (tab !== 'all' && tab !== 'mine') dom.playlistFilter.value = '';
+  else dom.playlistFilter.value = '';
   if (tab !== 'search') dom.playlistSearchInput.value = '';
   if (tab === 'my')       loadMyPlaylists(false);
   else if (tab === 'all') loadAllPlaylists(false);
+  else if (tab === 'mine') loadMinePlaylists(false);
   else if (tab === 'search') loadSearchPlaylists('');
   else                    loadOfficialPlaylists(false);
 }
@@ -538,15 +586,17 @@ dom.selectedPlaylists.addEventListener('click', e => {
 dom.btnRefresh.addEventListener('click', () => {
   if (activePlaylistTab === 'my')       loadMyPlaylists(true);
   else if (activePlaylistTab === 'all') loadAllPlaylists(true);
+  else if (activePlaylistTab === 'mine') loadMinePlaylists(true);
   else if (activePlaylistTab === 'search') loadSearchPlaylists(dom.playlistSearchInput.value);
   else loadOfficialPlaylists(true);
 });
 dom.tabMy.addEventListener('click',       () => switchPlaylistTab('my'));
 dom.tabAll.addEventListener('click',      () => switchPlaylistTab('all'));
+dom.tabMine.addEventListener('click',     () => switchPlaylistTab('mine'));
 dom.tabSearch.addEventListener('click',   () => switchPlaylistTab('search'));
 dom.tabOfficial.addEventListener('click', () => switchPlaylistTab('official'));
 dom.btnStartGame.addEventListener('click', startGame);
-dom.playlistFilter.addEventListener('input', applyAllPlaylistsFilter);
+dom.playlistFilter.addEventListener('input', () => activePlaylistTab === 'mine' ? applyMineFilter() : applyAllPlaylistsFilter());
 
 // Search tab — debounced on input, immediate on Enter or button click
 dom.playlistSearchInput.addEventListener('input', () => {
@@ -562,6 +612,7 @@ dom.btnPlaylistSearch.addEventListener('click', () => {
 function reapplyCurrentTabFilter() {
   if      (activePlaylistTab === 'my'       && myPlaylistsCache)       setSelectOptions(myPlaylistsCache, false);
   else if (activePlaylistTab === 'all')                                 applyAllPlaylistsFilter();
+  else if (activePlaylistTab === 'mine')                                applyMineFilter();
   else if (activePlaylistTab === 'search'   && lastSearchResults)      setSelectOptions(lastSearchResults, true);
   else if (activePlaylistTab === 'official' && officialPlaylistsCache) setSelectOptions(officialPlaylistsCache, true);
 }

@@ -2393,3 +2393,10 @@ function _showSpotifyExpiredOverlay() {
     '</div>';
   document.body.appendChild(overlay);
 }
+
+// Small screens: collapse header controls behind the ⋯ button
+document.getElementById('btn-header-menu')?.addEventListener('click', (e) => {
+  const hdr = document.querySelector('.game-header');
+  const open = hdr.classList.toggle('menu-open');
+  e.currentTarget.setAttribute('aria-expanded', String(open));
+});
