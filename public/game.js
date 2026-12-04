@@ -272,12 +272,14 @@ async function ensureRepeatTrack() {
 async function holdSpotifySession() {
   if (!personalSpotify.isConnected()) return;
   try {
-    if (_savedVolume === null) {
+    if (!_sessionMuted) {   // re-read so changes made on the device are remembered
       const pb = await spotifyGetPlaybackState();
-      if (pb && typeof pb.device?.volume_percent === 'number') _savedVolume = pb.device.volume_percent;
+      const v = pb?.device?.volume_percent;
+      if (typeof v === 'number' && (v > 0 || _savedVolume === null)) { _savedVolume = v; syncVolumeUI(); }
     }
     await spotifySetVolume(0);
     _sessionMuted = true;
+    syncVolumeUI();
   } catch (_) {
     // Device doesn't support volume control (e.g. some smart speakers) — fall back
     // to a real pause rather than leaving it playing at full volume.
@@ -285,11 +287,44 @@ async function holdSpotifySession() {
   }
 }
 
+// ─── Volume setting (remembered level the game restores to) ───────────────────
+function syncVolumeUI() {
+  const s = document.getElementById('vol-slider'), l = document.getElementById('vol-label');
+  if (!s || !l) return;
+  if (_savedVolume === null) { l.textContent = 'not read yet'; return; }
+  s.value = _savedVolume; l.textContent = _savedVolume + '%' + (_sessionMuted ? ' (muted between turns)' : '');
+}
+async function initVolumeUI() {
+  const s = document.getElementById('vol-slider');
+  if (!s) return;
+  s.addEventListener('input', () => {
+    _savedVolume = parseInt(s.value, 10); syncVolumeUI();
+  });
+  s.addEventListener('change', async () => {   // apply live unless muted-by-game
+    if (!_sessionMuted && personalSpotify.isConnected()) { try { await spotifySetVolume(_savedVolume); } catch (_) {} }
+  });
+  document.getElementById('vol-read')?.addEventListener('click', async () => {
+    try { const pb = await spotifyGetPlaybackState(); const v = pb?.device?.volume_percent;
+      if (typeof v === 'number' && !_sessionMuted) { _savedVolume = v; } } catch (_) {}
+    syncVolumeUI();
+  });
+  try {
+    if (personalSpotify.isConnected() && _savedVolume === null) {
+      const pb = await spotifyGetPlaybackState(); const v = pb?.device?.volume_percent;
+      if (typeof v === 'number') _savedVolume = v;
+    }
+  } catch (_) {}
+  syncVolumeUI();
+}
+document.addEventListener('DOMContentLoaded', initVolumeUI);
+if (document.readyState !== 'loading') initVolumeUI();
+
 async function releaseSpotifySession() {
   if (!_sessionMuted) return;
 
   try { await spotifySetVolume(_savedVolume ?? 70); } catch (_) {}
   _sessionMuted = false;
+  syncVolumeUI();
 }
 
 

@@ -114,6 +114,13 @@ function renderTimeline(cards, interactive, selectedSlot) {
 
 // ─── Views ────────────────────────────────────────────────────────────────────
 
+const PLAYER_ADJ = ['Funky','Groovy','Jazzy','Sneaky','Mighty','Happy','Cosmic','Disco','Velvet','Turbo','Electric','Sunny','Cheeky','Lucky','Wild'];
+const PLAYER_NOUN = ['Panda','Falcon','Otter','Llama','Tiger','Walrus','Koala','Moose','Gecko','Badger','Penguin','Fox','Raven','Yeti','Dingo'];
+function randomPlayerName() {
+  const r = a => a[Math.floor(Math.random() * a.length)];
+  return r(PLAYER_ADJ) + ' ' + r(PLAYER_NOUN);
+}
+
 function renderJoinForm(teams) {
   const teamOpts = teams.length
     ? teams.map((t, i) => '<option value="' + i + '">' + esc(teamLabel(i, t.name)) + '</option>').join('')
@@ -135,7 +142,9 @@ function renderJoinForm(teams) {
   const teamEl = document.getElementById('p-team');
   const joinBtn = document.getElementById('p-join-btn');
 
-  nameEl.focus();
+  nameEl.value = randomPlayerName();
+  joinBtn.disabled = false;
+  nameEl.focus(); nameEl.select();
   nameEl.addEventListener('input', () => {
     joinBtn.disabled = !nameEl.value.trim();
   });
@@ -274,6 +283,23 @@ function renderPlayingPanel(snap, isMyTurn, myCards) {
     renderTimeline(snap.teams[snap.currentTeamIndex]?.cards || [], false, null));
 }
 
+let lastVerdictKey = '';
+function maybeFlashVerdict(card, result, isWrong) {
+  const key = card.title + '|' + card.year + '|' + result.correct + '|' + (result.text || '');
+  if (key === lastVerdictKey) return;
+  lastVerdictKey = key;
+  if (navigator.vibrate) { try { navigator.vibrate(isWrong ? [200, 80, 200] : 120); } catch (_) {} }
+  setTimeout(() => {
+    document.getElementById('p-flash')?.remove();
+    const el = document.createElement('div');
+    el.id = 'p-flash';
+    el.className = 'p-flash ' + (isWrong ? 'p-flash--wrong' : 'p-flash--correct');
+    el.innerHTML = '<div class="p-flash-icon">' + (isWrong ? '✗' : '✓') + '</div><div class="p-flash-text">' + (isWrong ? 'WRONG' : 'CORRECT') + '</div>';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 1500);
+  }, 0);
+}
+
 function renderRevealedPanel(snap, isMyTurn) {
   const card   = snap.card;
   const result = snap.result;
@@ -286,20 +312,25 @@ function renderRevealedPanel(snap, isMyTurn) {
 
   // Prominent result block at the TOP — hard to miss
   if (result) {
+    const who = isMyTurn ? 'Your team' : esc(snap.currentTeamName || 'They');
     if (isWrong) {
+      const sub = esc((result.text || '').replace('✗ Wrong! ', '').replace('✗ Wrong!', ''));
       html +=
         '<div class="p-verdict p-verdict--wrong">' +
           '<div class="p-verdict-icon">✗</div>' +
-          '<div class="p-verdict-text">Wrong!</div>' +
-          '<div class="p-verdict-sub">' + esc(result.text.replace('✗ Wrong! ', '')) + '</div>' +
+          '<div class="p-verdict-text">WRONG</div>' +
+          '<div class="p-verdict-who">' + who + (isMyTurn ? ' got it wrong' : ' got it wrong') + '</div>' +
+          (sub ? '<div class="p-verdict-sub">' + sub + '</div>' : '') +
         '</div>';
     } else {
       html +=
         '<div class="p-verdict p-verdict--correct">' +
           '<div class="p-verdict-icon">✓</div>' +
-          '<div class="p-verdict-text">Correct!</div>' +
+          '<div class="p-verdict-text">CORRECT</div>' +
+          '<div class="p-verdict-who">' + who + ' nailed it!</div>' +
         '</div>';
     }
+    maybeFlashVerdict(card, result, isWrong);
   }
 
   // Card details

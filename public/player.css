@@ -85,3 +85,24 @@ html.theme-christmas .p-next-banner { background:#14532d; }
   .p-dock-done { flex:1; padding:10px; margin:0; font-size:1rem; }
   body.p-has-dock #app { padding-bottom:76px; }
 }
+
+/* Verdict */
+.p-verdict { padding:26px 16px 22px; position:relative; overflow:hidden; }
+.p-verdict--wrong { background:linear-gradient(160deg,#ef4444,#b91c1c); }
+.p-verdict--correct { background:linear-gradient(160deg,#22c55e,#15803d); animation:verdict-pop .5s cubic-bezier(.2,1.4,.4,1); }
+@keyframes verdict-pop { from { transform:scale(.9); } to { transform:scale(1); } }
+.p-verdict-icon { font-size:4.2rem; width:96px; height:96px; line-height:96px; margin:0 auto; border-radius:50%; background:rgba(255,255,255,.2); border:4px solid #fff; }
+.p-verdict-text { font-family:'Fraunces',Georgia,serif; font-size:2.6rem; font-weight:800; letter-spacing:.06em; margin-top:10px; }
+.p-verdict-who { color:#fff; font-weight:800; font-size:1.05rem; margin-top:4px; }
+.p-verdict-sub { color:rgba(255,255,255,.9); font-weight:700; }
+.p-card--wrong { background:#fff1f1 !important; }
+/* Full-screen flash */
+.p-flash { position:fixed; inset:0; z-index:100; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#fff; pointer-events:none; animation:flash-in 1.5s ease-out forwards; }
+.p-flash--wrong { background:#dc2626; }
+.p-flash--correct { background:#16a34a; }
+.p-flash-icon { font-size:9rem; line-height:1; font-weight:900; animation:flash-pop .45s cubic-bezier(.2,1.5,.4,1); }
+.p-flash-text { font-family:'Fraunces',Georgia,serif; font-size:3rem; font-weight:800; letter-spacing:.08em; }
+.p-flash--wrong .p-flash-icon { animation:flash-pop .4s, verdict-shake .45s .1s; }
+@keyframes flash-in { 0%,55% { opacity:1; } 100% { opacity:0; } }
+@keyframes flash-pop { from { transform:scale(.3); opacity:0; } to { transform:scale(1); opacity:1; } }
+@media (max-height:500px) and (orientation:landscape) { .p-flash { flex-direction:row; gap:18px; } .p-flash-icon { font-size:4.5rem; } .p-flash-text { font-size:2.2rem; } .p-verdict-icon { width:48px; height:48px; line-height:48px; font-size:2rem; border-width:3px; } .p-verdict-text { font-size:1.5rem; margin-top:2px; } }

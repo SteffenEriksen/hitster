@@ -924,3 +924,8 @@ html.theme-christmas .so-record::before { border: 6px solid #f4b942; box-shadow:
   #screen-game #timeline .timeline-card, #screen-game #timeline .timeline-card.large { height: 82%; }
   #screen-game { padding-bottom: 6px; }
 }
+
+.vol-ctl { display:inline-flex; align-items:center; gap:6px; font-size:.82rem; font-weight:700; color:var(--ink-soft); }
+.vol-ctl input[type=range] { width:90px; accent-color: var(--active-team, var(--green)); }
+.vol-ctl b { min-width:3ch; color:var(--ink); }
+.vol-ctl .btn-game-settings { padding:2px 8px; }
